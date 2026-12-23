@@ -7,6 +7,7 @@ and the package follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `ReverseDnsCache` holds at most `maxEntries` verdicts (new optional fourth constructor argument, default 10,000). Expired entries are swept when the cache is full, then the oldest are evicted. A `size` getter reports the current count.
 - Use Node.js to clean build and test output so installing the SDK from GitHub works on Windows without Unix tools (#6).
 
 ## [0.1.0] — 2026-12-13

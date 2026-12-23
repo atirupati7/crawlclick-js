@@ -89,4 +89,37 @@ describe('ReverseDnsCache', () => {
     await cache2.verify('192.0.2.1', GOOGLE);
     assert.equal(down.calls.length, 2);
   });
+
+  it('stays within maxEntries, sweeping expired entries first', async () => {
+    let t = 0;
+    const ptr: Record<string, string[]> = {};
+    const fwd: Record<string, string[]> = {};
+    for (let i = 1; i <= 10; i++) {
+      ptr[`66.249.66.${i}`] = [`c${i}.googlebot.com`];
+      fwd[`c${i}.googlebot.com`] = [`66.249.66.${i}`];
+    }
+    const r = resolver(ptr, fwd);
+    const cache = new ReverseDnsCache(r, 1000, () => t, 3);
+
+    for (let i = 1; i <= 3; i++) await cache.verify(`66.249.66.${i}`, GOOGLE);
+    assert.equal(cache.size, 3);
+
+    // Full: the oldest entry (.1) is evicted to make room.
+    await cache.verify('66.249.66.4', GOOGLE);
+    assert.equal(cache.size, 3);
+    const before = r.calls.length;
+    await cache.verify('66.249.66.4', GOOGLE); // still cached
+    assert.equal(r.calls.length, before);
+    await cache.verify('66.249.66.1', GOOGLE); // was evicted, looked up again
+    assert.ok(r.calls.length > before);
+    assert.equal(cache.size, 3);
+
+    // Once everything has expired, a new entry sweeps the expired ones.
+    t = 5000;
+    await cache.verify('66.249.66.9', GOOGLE);
+    assert.equal(cache.size, 1);
+
+    for (let i = 1; i <= 10; i++) await cache.verify(`66.249.66.${i}`, GOOGLE);
+    assert.ok(cache.size <= 3);
+  });
 });

@@ -85,21 +85,53 @@ export async function verifyReverseDns(
     : { result: 'refuted', detail: `forward lookup for ${host} does not return ${addr}` };
 }
 
-/** Caches verdicts per address and suffix set. Failed lookups are not cached. */
+/**
+ * Caches verdicts per address and suffix set. Failed lookups are not cached.
+ * Holds at most `maxEntries` verdicts: expired entries are swept when the cache
+ * is full, then the oldest entries are evicted.
+ */
 export class ReverseDnsCache {
   readonly #cache = new Map<string, { verdict: ReverseDnsVerdict; expires: number }>();
   constructor(
     readonly resolver: DnsResolver = defaultResolver(),
     readonly ttlMs = 60 * 60 * 1000,
     readonly now: () => number = Date.now,
+    readonly maxEntries = 10_000,
   ) {}
+
+  /** Number of cached verdicts (including any not yet swept). */
+  get size(): number {
+    return this.#cache.size;
+  }
 
   async verify(ip: string, suffixes: readonly string[]): Promise<ReverseDnsVerdict> {
     const key = `${ip}|${suffixes.join(',')}`;
     const hit = this.#cache.get(key);
-    if (hit && hit.expires > this.now()) return hit.verdict;
+    if (hit) {
+      if (hit.expires > this.now()) return hit.verdict;
+      this.#cache.delete(key);
+    }
     const verdict = await verifyReverseDns(ip, suffixes, this.resolver);
-    if (verdict.result !== 'no-evidence') this.#cache.set(key, { verdict, expires: this.now() + this.ttlMs });
+    if (verdict.result !== 'no-evidence') this.#store(key, verdict);
     return verdict;
+  }
+
+  #store(key: string, verdict: ReverseDnsVerdict): void {
+    const max = Math.max(1, this.maxEntries);
+    this.#cache.delete(key);
+    if (this.#cache.size >= max) this.#sweepExpired();
+    // Map iteration order is insertion order, so the first keys are the oldest.
+    for (const oldest of this.#cache.keys()) {
+      if (this.#cache.size < max) break;
+      this.#cache.delete(oldest);
+    }
+    this.#cache.set(key, { verdict, expires: this.now() + this.ttlMs });
+  }
+
+  #sweepExpired(): void {
+    const now = this.now();
+    for (const [key, entry] of this.#cache) {
+      if (entry.expires <= now) this.#cache.delete(key);
+    }
   }
 }
