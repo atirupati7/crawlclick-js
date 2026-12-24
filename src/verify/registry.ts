@@ -45,10 +45,15 @@ export function parseRegistry(doc: unknown): Registry {
   if (!isRecord(doc) || !Array.isArray(doc.agents) || typeof doc.last_reviewed !== 'string') {
     throw new Error('not a CrawlClick crawler registry: expected {"last_reviewed", "agents": [...]}');
   }
-  for (const agent of doc.agents) {
+  for (const agent of doc.agents as unknown[]) {
     if (!isRecord(agent) || typeof agent.id !== 'string' || !Array.isArray(agent.ua_match)) {
       throw new Error('registry agent entry is malformed');
     }
+    if (typeof agent.signature_agent !== 'string') agent.signature_agent = null;
+    if (typeof agent.key_directory !== 'string') agent.key_directory = null;
+    if (typeof agent.ip_range_source !== 'string') agent.ip_range_source = null;
+    if (!Array.isArray(agent.rdns_suffixes)) agent.rdns_suffixes = [];
+    if (typeof agent.supports_signature !== 'boolean') agent.supports_signature = false;
   }
   return doc as unknown as Registry;
 }

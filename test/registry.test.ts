@@ -93,6 +93,45 @@ describe('Signature-Agent', () => {
   });
 });
 
+describe('parseRegistry optional fields', () => {
+  it('fills in missing optional agent fields', () => {
+    const parsed = parseRegistry({
+      last_reviewed: '2026-12-20',
+      agents: [
+        {
+          id: 'minimal',
+          vendor: 'Acme',
+          product: 'Bot',
+          phase: 'user_live',
+          ad_eligible: true,
+          ua_match: ['minimalbot'],
+        },
+      ],
+    });
+    assert.deepEqual(parsed.agents[0], {
+      id: 'minimal',
+      vendor: 'Acme',
+      product: 'Bot',
+      phase: 'user_live',
+      ad_eligible: true,
+      ua_match: ['minimalbot'],
+      signature_agent: null,
+      key_directory: null,
+      ip_range_source: null,
+      rdns_suffixes: [],
+      supports_signature: false,
+    });
+    const browser = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/140 Safari/537.36';
+    const headers = {
+      'User-Agent': browser,
+      'Signature-Agent': '"https://example.com"',
+      Signature: 'sig1=:AAAA:',
+      'Signature-Input': 'sig1=("@method");keyid="k"',
+    };
+    assert.equal(claimedAgent(parsed, headers), undefined);
+  });
+});
+
 describe('loadRegistry', () => {
   it('fetches and validates', async () => {
     const { fetch, calls } = scriptedFetch([json(200, registry)]);

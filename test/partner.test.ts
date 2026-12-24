@@ -245,3 +245,47 @@ describe('PartnerClient.fromEnv', () => {
     assert.throws(() => PartnerClient.fromEnv({}, {}), /CRAWLCLICK_DECISION_URL is not set/);
   });
 });
+
+describe('PartnerClient receipt key id validation', () => {
+  const makeClient = (receiptKeyId: string) =>
+    new PartnerClient({
+      baseUrl: 'https://decide.example',
+      partnerKey: 'ccp_test',
+      receiptKey: ZERO_SEED,
+      receiptKeyId,
+      fetch: async () => {
+        throw new Error('validation must not fetch');
+      },
+    });
+  const fromEnv = (receiptKeyId: string) =>
+    PartnerClient.fromEnv(
+      {
+        fetch: async () => {
+          throw new Error('validation must not fetch');
+        },
+      },
+      {
+        CRAWLCLICK_DECISION_URL: 'https://decide.example',
+        CRAWLCLICK_PARTNER_KEY: 'ccp_test',
+        CRAWLCLICK_RECEIPT_KEY: ZERO_SEED,
+        CRAWLCLICK_RECEIPT_KEY_ID: receiptKeyId,
+      },
+    );
+  for (const create of [makeClient, fromEnv]) {
+    for (const invalid of ['has space', 'a/b', 'a'.repeat(65), '   ', 'key💡', 'key\nextra']) {
+      it(`${create.name} rejects ${JSON.stringify(invalid)}`, () => {
+        assert.throws(
+          () => create(invalid),
+          create === fromEnv && !invalid.trim()
+            ? /CRAWLCLICK_RECEIPT_KEY_ID is not set/
+            : /receiptKeyId must be 1-64 of A-Z a-z 0-9 \. _ -/,
+        );
+      });
+    }
+    for (const valid of ['k', 'key-2026.01_a', 'a'.repeat(64), '  key-2026.01_a\n']) {
+      it(`${create.name} accepts and trims ${JSON.stringify(valid)}`, () => {
+        assert.equal(create(valid).receiptKeyId, valid.trim());
+      });
+    }
+  }
+});
