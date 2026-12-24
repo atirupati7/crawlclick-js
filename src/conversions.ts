@@ -5,7 +5,8 @@
  * `cc_click` query parameter (32 hexadecimal characters). Keep it with the visitor, and when they
  * convert, report it from your server. The route is idempotent per click id, so retries are safe:
  * this client retries network errors, `429`, `500` and `503` with exponential backoff (five attempts
- * by default) and never retries `400`, `401` or `404`. Every `202` is final.
+ * by default) and never retries `400`, `401` or `404`. Every `202` is final; a missing,
+ * unknown or unreadable status resolves as `accepted`.
  *
  * Status: built, not yet open. Until the Earn channel is enabled, the route answers
  * `404 {"code": "not_found"}` for every request, which this client raises as `CrawlClickApiError`.
@@ -133,12 +134,15 @@ export class ConversionsClient {
         if (Number.isFinite(retryAfterS) && retryAfterS > 0) retryAfterMs = retryAfterS * 1_000;
         parsed = parseJson(await response.text());
       } catch {
+        // Receiving 202 is final even if reading the response body failed.
+        if (status === 202) return 'accepted';
         status = 0; // network error or timeout: the route is idempotent, so resend
       }
       lastStatus = status;
-      if (status === 202 && isRecord(parsed)) {
-        const s = parsed.status;
+      if (status === 202) {
+        const s = isRecord(parsed) ? parsed.status : undefined;
         if (s === 'accepted' || s === 'pending' || s === 'duplicate') return s;
+        return 'accepted';
       }
       if (status === 404 && isRecord(parsed) && parsed.status === 'unknown_click') return 'unknown_click';
       if (status !== 0 && status !== 429 && status !== 500 && status !== 503) {

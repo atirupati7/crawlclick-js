@@ -73,6 +73,34 @@ describe('ConversionsClient.report', () => {
     });
   }
 
+  for (const [label, response] of [
+    ['empty', new Response(null, { status: 202 })],
+    ['unknown status', json(202, { status: 'queued' })],
+    ['missing status', json(202, {})],
+    ['non-object', json(202, ['accepted'])],
+    ['invalid JSON', new Response('<html>proxy</html>', { status: 202 })],
+  ] as const) {
+    it(`202 with ${label} body is accepted without retrying`, async () => {
+      const { conversions, calls, clock } = client([response]);
+      assert.equal(await conversions.report(CLICK), 'accepted');
+      assert.equal(calls.length, 1);
+      assert.deepEqual(clock.sleeps, []);
+    });
+  }
+
+  it('202 with a failed body read is accepted without retrying', async () => {
+    class UnreadableResponse extends Response {
+      override readonly text = async (): Promise<string> => {
+        throw new Error('body disconnected');
+      };
+    }
+    const response = new UnreadableResponse(null, { status: 202 });
+    const { conversions, calls, clock } = client([response]);
+    assert.equal(await conversions.report(CLICK), 'accepted');
+    assert.equal(calls.length, 1);
+    assert.deepEqual(clock.sleeps, []);
+  });
+
   it('404 {"status":"unknown_click"} resolves unknown_click', async () => {
     const { conversions, calls } = client([json(404, { status: 'unknown_click' })]);
     assert.equal(await conversions.report(CLICK), 'unknown_click');
