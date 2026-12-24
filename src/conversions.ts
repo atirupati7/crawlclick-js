@@ -115,6 +115,7 @@ export class ConversionsClient {
     let lastStatus = 0;
     for (let attempt = 0; attempt < this.#maxAttempts; attempt++) {
       let status = 0;
+      let retryAfterMs = 0;
       let parsed: unknown;
       try {
         const response = await this.#fetch(`${this.baseUrl}/v1/conversions`, {
@@ -124,6 +125,8 @@ export class ConversionsClient {
           signal: AbortSignal.timeout(this.#timeoutMs),
         });
         status = response.status;
+        const retryAfterS = Number(response.headers.get('retry-after'));
+        if (Number.isFinite(retryAfterS) && retryAfterS > 0) retryAfterMs = retryAfterS * 1_000;
         parsed = parseJson(await response.text());
       } catch {
         status = 0; // network error or timeout: the route is idempotent, so resend
@@ -141,7 +144,9 @@ export class ConversionsClient {
         throw new CrawlClickApiError(status, code, message, parsed);
       }
       if (attempt + 1 < this.#maxAttempts) {
-        await this.#clock.sleep(1_000 * 2 ** attempt + this.#random() * 250);
+        const backoffMs = 1_000 * 2 ** attempt + this.#random() * 250;
+        const waitMs = Math.min(Math.max(backoffMs, retryAfterMs), 60_000);
+        await this.#clock.sleep(waitMs);
       }
     }
     throw new ConversionNotDeliveredError(this.#maxAttempts, lastStatus);

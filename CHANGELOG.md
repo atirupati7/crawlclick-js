@@ -7,6 +7,7 @@ and the package follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `ConversionsClient.report` waits at least as long as `Retry-After` before retrying, like the Python SDK (#15).
 - `parseRegistry` fills in missing optional agent fields, so `matchSignatureAgent` no longer throws on a registry entry without `signature_agent` (#19).
 - `integrationCheck` and `normaliseHost` throw `IntegrationCheckError` for an invalid site instead of a bare `TypeError` (#18).
 - Use Node.js to clean build and test output so installing the SDK from GitHub works on Windows without Unix tools (#6).
