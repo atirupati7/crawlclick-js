@@ -230,6 +230,9 @@ export class PartnerClient {
     this.baseUrl = trimTrailingSlashes(options.baseUrl.trim());
     this.#partnerKey = options.partnerKey.trim();
     this.receiptKeyId = options.receiptKeyId.trim();
+    if (!isValidKeyId(this.receiptKeyId)) {
+      throw new Error('receiptKeyId must be 1-64 of A-Z a-z 0-9 . _ -');
+    }
     this.#receiptKey =
       typeof options.receiptKey === 'string' ? receiptKeyFromSeed(options.receiptKey) : options.receiptKey;
     this.#decideTimeoutMs = options.decideTimeoutMs ?? 400;

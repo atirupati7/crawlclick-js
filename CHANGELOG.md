@@ -7,6 +7,8 @@ and the package follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `PartnerClient` rejects a receipt key id that does not match the accepted shape when it is created, not at confirm time (#13).
+
 - Use Node.js to clean build and test output so installing the SDK from GitHub works on Windows without Unix tools (#6).
 
 ## [0.1.0] — 2026-12-13
