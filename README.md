@@ -103,6 +103,9 @@ const status = await ConversionsClient.fromEnv().report(click); // CRAWLCLICK_CO
 // 'accepted' | 'pending' | 'duplicate' (all final) | 'unknown_click'
 ```
 
+`report` trims the click ID and validates that it has 32 hexadecimal characters.
+Malformed IDs reject with `TypeError` before any request is sent.
+
 ## Mobile apps
 
 CrawlClick keys are server secrets and never ship in an app. The CrawlClick mobile SDKs talk to
