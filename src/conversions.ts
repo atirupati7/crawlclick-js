@@ -106,12 +106,16 @@ export class ConversionsClient {
   }
 
   /**
-   * Report a conversion for a click id. Resolves with the final status; rejects with
+   * Report a conversion for a click id. Trims the id and rejects malformed values with
+   * `TypeError` before any request. Resolves with the final status; rejects with
    * `CrawlClickApiError` for `400`, `401` and any other refusal, and with
    * `ConversionNotDeliveredError` when every attempt hit a retryable failure.
    */
   async report(clickId: string): Promise<ConversionStatus> {
-    const body = JSON.stringify({ click_id: clickId });
+    if (!isClickId(clickId)) {
+      throw new TypeError('not a cc_click value: expected 32 hexadecimal characters');
+    }
+    const body = JSON.stringify({ click_id: clickId.trim() });
     let lastStatus = 0;
     for (let attempt = 0; attempt < this.#maxAttempts; attempt++) {
       let status = 0;

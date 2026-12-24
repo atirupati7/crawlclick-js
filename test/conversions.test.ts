@@ -52,9 +52,30 @@ describe('ConversionsClient.report', () => {
     });
   }
 
+  for (const invalid of ['not-a-click', '', '   ', CLICK.slice(1), CLICK + '0', 'g'.repeat(32)]) {
+    it(`rejects malformed click id ${JSON.stringify(invalid)} without a request`, async () => {
+      const { conversions, calls, clock } = client([json(202, { status: 'accepted' })]);
+      await assert.rejects(conversions.report(invalid), {
+        name: 'TypeError',
+        message: 'not a cc_click value: expected 32 hexadecimal characters',
+      });
+      assert.equal(calls.length, 0);
+      assert.deepEqual(clock.sleeps, []);
+    });
+  }
+
+  for (const clickId of [` ${CLICK}\n`, CLICK.toUpperCase()]) {
+    it(`sends valid click id ${JSON.stringify(clickId)} trimmed`, async () => {
+      const { conversions, calls } = client([json(202, { status: 'accepted' })]);
+      assert.equal(await conversions.report(clickId), 'accepted');
+      assert.deepEqual(bodyOf(calls[0]), { click_id: clickId.trim() });
+      assert.equal(calls.length, 1);
+    });
+  }
+
   it('404 {"status":"unknown_click"} resolves unknown_click', async () => {
     const { conversions, calls } = client([json(404, { status: 'unknown_click' })]);
-    assert.equal(await conversions.report('nope'), 'unknown_click');
+    assert.equal(await conversions.report(CLICK), 'unknown_click');
     assert.equal(calls.length, 1);
   });
 

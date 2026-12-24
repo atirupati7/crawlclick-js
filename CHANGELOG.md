@@ -7,6 +7,8 @@ and the package follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `ConversionsClient.report` trims the click id and rejects malformed ids without calling the API (#16).
+
 - `PartnerClient` rejects a receipt key id that does not match the accepted shape when it is created, not at confirm time (#13).
 
 - `ConversionsClient.report` waits at least as long as `Retry-After` before retrying, like the Python SDK (#15).
