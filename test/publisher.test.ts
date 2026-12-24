@@ -102,4 +102,20 @@ describe('integrationCheck', () => {
     assert.equal(normaliseHost('https://WWW.Example.com/some/path?x'), 'www.example.com');
     assert.equal(normaliseHost(' example.com:8443 '), 'example.com:8443');
   });
+
+  it('throws IntegrationCheckError for a site that is not a host', () => {
+    for (const site of ['exa mple.com', 'https://', '  ']) {
+      assert.throws(() => normaliseHost(site), IntegrationCheckError);
+    }
+  });
+
+  it('rejects an invalid site in integrationCheck without calling fetch', async () => {
+    let called = false;
+    const fetch: FetchLike = async () => {
+      called = true;
+      return new Response('', { status: 200 });
+    };
+    await assert.rejects(() => integrationCheck('exa mple.com', { fetch }), IntegrationCheckError);
+    assert.equal(called, false);
+  });
 });

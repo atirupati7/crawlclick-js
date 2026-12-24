@@ -57,7 +57,12 @@ export function isValidCheckPath(path: string): boolean {
 /** Accepts `www.example.com` or a URL; returns the lower-cased host (with port, if any). */
 export function normaliseHost(site: string): string {
   const trimmed = site.trim();
-  const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+  let url: URL;
+  try {
+    url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+  } catch {
+    throw new IntegrationCheckError(`not a host: ${site}`);
+  }
   if (!url.host) throw new IntegrationCheckError(`not a host: ${site}`);
   return url.host.toLowerCase();
 }

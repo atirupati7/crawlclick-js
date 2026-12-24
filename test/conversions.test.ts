@@ -94,6 +94,25 @@ describe('ConversionsClient.report', () => {
     assert.deepEqual(clock.sleeps, [1000, 2000, 4000, 8000]);
   });
 
+  it('waits at least as long as Retry-After before retrying', async () => {
+    const { conversions, calls, clock } = client([
+      json(429, { error: 'x', code: 'rate_limited' }, { 'retry-after': '7' }),
+      json(202, { status: 'accepted' }),
+    ]);
+    assert.equal(await conversions.report(CLICK), 'accepted');
+    assert.equal(calls.length, 2);
+    assert.equal(clock.sleeps[0], 7000);
+  });
+
+  it('caps a large Retry-After at 60 seconds', async () => {
+    const { conversions, clock } = client([
+      json(429, { error: 'x', code: 'rate_limited' }, { 'retry-after': '99999' }),
+      json(202, { status: 'accepted' }),
+    ]);
+    assert.equal(await conversions.report(CLICK), 'accepted');
+    assert.equal(clock.sleeps[0], 60_000);
+  });
+
   it('gives up after five attempts', async () => {
     const { conversions, clock } = client(Array.from({ length: 5 }, () => json(503, { code: 'unavailable' })));
     await assert.rejects(conversions.report(CLICK), (e: unknown) => {
